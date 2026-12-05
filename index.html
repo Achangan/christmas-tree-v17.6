@@ -410,8 +410,21 @@ window.addEventListener('keydown', (e) => {
         function createParticles() {
             const sg=new THREE.SphereGeometry(0.5,32,32); const bg=new THREE.BoxGeometry(0.55,0.55,0.55); const c=new THREE.CatmullRomCurve3([new THREE.Vector3(0,-0.5,0),new THREE.Vector3(0,0.3,0),new THREE.Vector3(0.1,0.5,0),new THREE.Vector3(0.3,0.4,0)]); const cg=new THREE.TubeGeometry(c,16,0.08,8,false);
             const gm=new THREE.MeshStandardMaterial({color:CONFIG.colors.champagneGold,metalness:1,roughness:0.1,envMapIntensity:2,emissive:0x443300,emissiveIntensity:0.3});
-            // 银白色方块：高明度冷白 + 中等金属度（完全镜面在暗环境下会发灰）+ 轻自发光提亮
-            const grm=new THREE.MeshPhysicalMaterial({color:0xf7fafd,metalness:0.72,roughness:0.28,clearcoat:0.6,clearcoatRoughness:0.2,envMapIntensity:2.6,emissive:0xa9b6c6,emissiveIntensity:0.34});
+            // 🎁 礼物盒：盒体 + 十字缎带 + 顶上蝴蝶结
+            const giftBodyGeo=new THREE.BoxGeometry(0.62,0.54,0.62);
+            const giftBandA=new THREE.BoxGeometry(0.70,0.58,0.13), giftBandB=new THREE.BoxGeometry(0.13,0.58,0.70);
+            const giftBowGeo=new THREE.TorusGeometry(0.10,0.042,8,14);
+            const giftMats=[0xc0392b,0x1f7a4d,0xd4af37,0xf2f2f2,0x8e2f4a].map(c=>new THREE.MeshPhysicalMaterial({color:c,metalness:0.45,roughness:0.3,clearcoat:0.8,clearcoatRoughness:0.2,emissive:c,emissiveIntensity:0.16}));
+            const giftRibbonMat=new THREE.MeshPhysicalMaterial({color:0xf7ecc8,metalness:0.75,roughness:0.22,clearcoat:0.9,emissive:0x6b5426,emissiveIntensity:0.3});
+            const makeGift=()=>{
+                const g=new THREE.Group(), body=new THREE.Mesh(giftBodyGeo,giftMats[Math.floor(Math.random()*giftMats.length)]);
+                const a=new THREE.Mesh(giftBandA,giftRibbonMat), b=new THREE.Mesh(giftBandB,giftRibbonMat);
+                const bowL=new THREE.Mesh(giftBowGeo,giftRibbonMat), bowR=new THREE.Mesh(giftBowGeo,giftRibbonMat);
+                bowL.position.set(-0.11,0.33,0); bowL.rotation.set(Math.PI/2,0,0.5);
+                bowR.position.set(0.11,0.33,0); bowR.rotation.set(Math.PI/2,0,-0.5);
+                g.add(body,a,b,bowL,bowR);
+                return g;
+            };
             const rm=new THREE.MeshPhysicalMaterial({color:CONFIG.colors.accentRed,metalness:0.3,roughness:0.2,clearcoat:1,emissive:0x330000});
             const cm=new THREE.MeshStandardMaterial({map:caneTexture,roughness:0.4});
             const appleBody=new THREE.SphereGeometry(0.56,24,16), appleStem=new THREE.CylinderGeometry(0.035,0.05,0.34,8), appleLeaf=new THREE.SphereGeometry(0.5,12,8);
@@ -455,8 +468,8 @@ window.addEventListener('keydown', (e) => {
             };
             for(let i=0;i<CONFIG.particles.count;i++){
                 const r=Math.random();let m,t;
-                if(r<0.34){m=new THREE.Mesh(bg,grm);t='BOX';}
-                else if(r<0.58){m=new THREE.Mesh(bg,gm);t='GOLD_BOX';}
+                if(r<0.30){m=makeGift();t='GIFT';}
+                else if(r<0.55){m=new THREE.Mesh(bg,gm);t='GOLD_BOX';}
                 else if(r<0.72){m=new THREE.Mesh(sg,gm);t='GOLD_SPHERE';}
                 else if(r<0.77){m=makeApple();t='APPLE';}
                 else if(r<0.83){m=new THREE.Mesh(hg,Math.random()<0.7?heartPink:gm);t='HEART';}
