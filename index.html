@@ -221,7 +221,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
         function loadMusicFromDB(){if(EXPORTED_DATA && EXPORTED_DATA.music) return Promise.resolve(dataURLtoBlob(EXPORTED_DATA.music)); if(!db)return Promise.resolve(null);return new Promise(r=>{db.transaction('music',"readonly").objectStore('music').get('bgm').onsuccess=e=>r(e.target.result?e.target.result.data:null)});}
         function dataURLtoBlob(dataurl) { var arr = dataurl.split(','), mime = arr[0].match(/:(.*?);/)[1], bstr = atob(arr[1]), n = bstr.length, u8arr = new Uint8Array(n); while(n--){ u8arr[n] = bstr.charCodeAt(n); } return new Blob([u8arr], {type:mime}); }
 
-        let scene, camera, renderer, composer, mainGroup, particleSystem=[], photoMeshGroup=new THREE.Group(), snowInstancedMesh, snowDummy=new THREE.Object3D(), snowData=[], clock=new THREE.Clock(), handLandmarker, videoElement, caneTexture, bgmAudio=new Audio(); bgmAudio.loop=true; let isMusicPlaying=false;
+        let scene, camera, renderer, composer, mainGroup, particleSystem=[], photoMeshGroup=new THREE.Group(), snowInstancedMesh, snowDummy=new THREE.Object3D(), snowData=[], clock=new THREE.Clock(), handLandmarker, videoElement, caneTexture, topStarGroup=null, bgmAudio=new Audio(); bgmAudio.loop=true; let isMusicPlaying=false;
         // 默认背景音乐：把音频放到 assets/bgm.mp3 即可自动生效，用户上传的音频优先
         const DEFAULT_BGM='./assets/bgm.mp3', DEFAULT_BGM_TITLE='Merry Christmas Mr. Lawrence';
         function setBgmName(n){ const el=document.getElementById('bgm-name'); if(el) el.textContent=n||'未设置音乐'; }
@@ -429,7 +429,7 @@ window.addEventListener('keydown', (e) => {
             const starShape=(()=>{const s=new THREE.Shape(),R=0.36,r2=0.15;for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rad=(i%2)?r2:R,x=Math.cos(a)*rad,y=Math.sin(a)*rad;if(i)s.lineTo(x,y);else s.moveTo(x,y);}s.closePath();return s;})();
             const starGeo=new THREE.ExtrudeGeometry(starShape,{depth:0.09,bevelEnabled:true,bevelSize:0.03,bevelThickness:0.03,bevelSegments:2,steps:1});starGeo.center();
             const starMat=new THREE.MeshPhysicalMaterial({color:0xff6fa8,metalness:0.35,roughness:0.22,clearcoat:1,clearcoatRoughness:0.15,emissive:0xff2f78,emissiveIntensity:0.4});
-            const starGlowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const g=x.createRadialGradient(64,64,2,64,64,62);g.addColorStop(0,'rgba(255,190,220,0.95)');g.addColorStop(0.35,'rgba(255,110,170,0.42)');g.addColorStop(1,'rgba(255,80,150,0)');x.fillStyle=g;x.fillRect(0,0,128,128);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
+            const starGlowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const g=x.createRadialGradient(64,64,2,64,64,62);g.addColorStop(0,'rgba(255,215,235,0.95)');g.addColorStop(0.22,'rgba(255,130,180,0.3)');g.addColorStop(0.5,'rgba(255,95,155,0.06)');g.addColorStop(1,'rgba(255,95,155,0)');x.fillStyle=g;x.fillRect(0,0,128,128);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
             const starGlowMat=new THREE.SpriteMaterial({map:starGlowTex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:0.34});
             const makeStar=()=>{const g=new THREE.Group();g.add(new THREE.Mesh(starGeo,starMat));const halo=new THREE.Sprite(starGlowMat);halo.scale.setScalar(1.15);g.add(halo);return g;};
             const rm=new THREE.MeshPhysicalMaterial({color:CONFIG.colors.accentRed,metalness:0.3,roughness:0.2,clearcoat:1,emissive:0x330000});
@@ -476,7 +476,7 @@ window.addEventListener('keydown', (e) => {
             for(let i=0;i<CONFIG.particles.count;i++){
                 const r=Math.random();let m,t;
                 if(r<0.30){m=makeGift();t='GIFT';}
-                else if(r<0.50){m=makeStar();t='STAR';}
+                else if(r<0.55){m=new THREE.Mesh(bg,gm);t='GOLD_BOX';}
                 else if(r<0.72){m=new THREE.Mesh(sg,gm);t='GOLD_SPHERE';}
                 else if(r<0.77){m=makeApple();t='APPLE';}
                 else if(r<0.83){m=new THREE.Mesh(hg,Math.random()<0.7?heartPink:gm);t='HEART';}
@@ -486,7 +486,17 @@ window.addEventListener('keydown', (e) => {
                 else{m=new THREE.Mesh(cg,cm);t='CANE';}
                 const s=0.4+Math.random()*0.5;m.scale.set(s,s,s);m.rotation.set(Math.random()*6,Math.random()*6,Math.random()*6);mainGroup.add(m);particleSystem.push(new Particle(m,t,false));
             }
-            const st=new THREE.Mesh(new THREE.OctahedronGeometry(1.2,0),new THREE.MeshStandardMaterial({color:0xffdd88,emissive:0xffaa00,emissiveIntensity:1,metalness:1,roughness:0}));st.position.set(0,CONFIG.particles.treeHeight/2+1.2,0);mainGroup.add(st);mainGroup.add(photoMeshGroup);
+            // 树顶：粉色五角星 + 半透明残影 + 加色光晕（缓慢自转）
+            topStarGroup=new THREE.Group();
+            const topStarMat=new THREE.MeshPhysicalMaterial({color:0xff5f9e,metalness:0.45,roughness:0.18,clearcoat:1,clearcoatRoughness:0.12,emissive:0xff2f78,emissiveIntensity:0.72});
+            const topGhostMat=new THREE.MeshBasicMaterial({color:0xff9ac6,transparent:true,opacity:0.10,depthWrite:false,blending:THREE.AdditiveBlending});
+            const topStarCore=new THREE.Mesh(starGeo,topStarMat);topStarCore.scale.setScalar(3.4);
+            const topGhostA=new THREE.Mesh(starGeo,topGhostMat);topGhostA.scale.setScalar(3.6);
+            const topGhostB=new THREE.Mesh(starGeo,topGhostMat);topGhostB.scale.setScalar(4.2);topGhostB.rotation.z=Math.PI/10;
+            const topHalo=new THREE.Sprite(new THREE.SpriteMaterial({map:starGlowTex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:0.34}));topHalo.scale.setScalar(2.9);
+            topStarGroup.add(topHalo,topGhostB,topGhostA,topStarCore);
+            topStarGroup.position.set(0,CONFIG.particles.treeHeight/2+0.55,0);
+            mainGroup.add(topStarGroup);mainGroup.add(photoMeshGroup);
         }
         function createDust(){const g=new THREE.TetrahedronGeometry(0.08,0);const m=new THREE.MeshBasicMaterial({color:0xffeebb,transparent:true,opacity:0.8});for(let i=0;i<CONFIG.particles.dustCount;i++){const ms=new THREE.Mesh(g,m);ms.scale.setScalar(0.5+Math.random());mainGroup.add(ms);particleSystem.push(new Particle(ms,'DUST',true));}}
         function createDefaultPhotos(){const c=document.createElement('canvas');c.width=512;c.height=512;const x=c.getContext('2d');x.fillStyle='#050505';x.fillRect(0,0,512,512);x.strokeStyle='#eebb66';x.lineWidth=15;x.strokeRect(20,20,472,472);x.font='500 60px Times New Roman';x.fillStyle='#eebb66';x.textAlign='center';x.fillText("JOYEUX",256,230);x.fillText("NOEL",256,300);createPhotoTexture(c.toDataURL(),'default');}
@@ -740,6 +750,7 @@ if(manualRotateState.x!==0||manualRotateState.y!==0){const s=CONFIG.interaction.
             else if(STATE.mode==='SCATTER'&&STATE.hand.detected){const th=0.3,s=CONFIG.interaction.rotationSpeed;if(STATE.hand.x>th)STATE.rotation.y-=s*dt*(STATE.hand.x-th);else if(STATE.hand.x<-th)STATE.rotation.y-=s*dt*(STATE.hand.x+th);if(STATE.hand.y<-th)STATE.rotation.x+=s*dt*(-STATE.hand.y-th);else if(STATE.hand.y>th)STATE.rotation.x-=s*dt*(STATE.hand.y-th);}
             else{if(STATE.mode==='TREE'){STATE.rotation.y+=0.3*dt;STATE.rotation.x+=(0-STATE.rotation.x)*2.0*dt;}else STATE.rotation.y+=0.1*dt;}
             
+            if(topStarGroup){topStarGroup.rotation.y+=0.6*dt;topStarGroup.children[1].rotation.z+=0.12*dt;topStarGroup.children[2].rotation.z-=0.18*dt;}
             mainGroup.rotation.y=STATE.rotation.y;mainGroup.rotation.x=STATE.rotation.x;
             particleSystem.forEach(p=>p.update(dt,STATE.mode,STATE.focusTarget));
             composer.render();
